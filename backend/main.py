@@ -107,6 +107,9 @@ app.add_middleware(BodyLimitMiddleware)
 @app.middleware("http")
 async def authenticate_http(request: Request, call_next):
     try:
+        # Allow unauthenticated liveness probes for Render/Docker health checks.
+        if request.method == "GET" and request.url.path == "/api/health":
+            return await call_next(request)
         dangerous = request.url.path.startswith(("/api/capture/", "/api/pcap/sniff/", "/api/soar/")) or request.url.path == "/api/sessions/flush"
         if request.method == "OPTIONS":
             if not api_auth.origin_allowed(request.headers.get("origin")):
