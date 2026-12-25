@@ -72,9 +72,6 @@ async def lifespan(app):
 
 
 app = FastAPI(title="SecureMailScope", version="2.1.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=api_auth.allowed_origins(),
-                   allow_credentials=False, allow_methods=["GET", "POST", "DELETE"],
-                   allow_headers=["Authorization", "Content-Type"])
 
 
 class BodyTooLarge(Exception):
@@ -111,7 +108,6 @@ app.add_middleware(BodyLimitMiddleware)
 async def authenticate_http(request: Request, call_next):
     try:
         dangerous = request.url.path.startswith(("/api/capture/", "/api/pcap/sniff/", "/api/soar/")) or request.url.path == "/api/sessions/flush"
-        # Preflight has no operation; validate its Origin without demanding a bearer.
         if request.method == "OPTIONS":
             if not api_auth.origin_allowed(request.headers.get("origin")):
                 raise HTTPException(403, "Origin is not permitted")
@@ -124,6 +120,12 @@ async def authenticate_http(request: Request, call_next):
     except HTTPException as exc:
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
     return await call_next(request)
+
+
+# Register CORSMiddleware LAST so it runs outermost and attaches CORS headers to 401/403/413 too.
+app.add_middleware(CORSMiddleware, allow_origins=api_auth.allowed_origins(),
+                   allow_credentials=False, allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+                   allow_headers=["Authorization", "Content-Type"])
 
 
 def map_risk_to_frontend_format(result):
@@ -203,7 +205,7 @@ async def websocket_endpoint(websocket: WebSocket):
             with suppress(asyncio.CancelledError, Exception):
                 await sender
         with suppress(Exception):
-            await websocket.close(code=1008)
+            await websocket.close(code=1000)
 
 
 class ParserFailure(Exception):
@@ -356,7 +358,6 @@ async def upload_pcap(file: UploadFile = File(...)):
 @app.post("/api/pcap/demo")
 async def run_demo_simulation():
     """Generate and broadcast synthetic demo sessions directly -- no PCAP file required."""
-    import random, math
     analysis_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc)
     provenance = {
@@ -444,22 +445,30 @@ async def run_demo_simulation():
          "flow_bytes": 12100, "pkt_count": 38},
     ]
 
-    evaluated = []
-    for index, session in enumerate(DEMO_SESSIONS):
-        scored = risk_engine.evaluate_session_risk(session)
-        record = {
-            **session,
-            **scored,
-            "analysis_id": analysis_id,
-            "session_id": f"{analysis_id}:{index}",
-            "capture_sha256": "synthetic",
-            "provenance": provenance,
-            "is_mitigated": False,
-        }
-        mapped = map_risk_to_frontend_format(record)
-        evaluated.append(mapped)
+    def _evaluate_and_save():
+        rows = []
+        for index, session in enumerate(DEMO_SESSIONS):
+            normalized = {
+                **session,
+                "total_bytes": session.get("flow_bytes"),
+                "packet_count": session.get("pkt_count"),
+                "server_name_indication": session.get("server_name"),
+            }
+            scored = risk_engine.evaluate_session_risk(normalized)
+            record = {
+                **normalized,
+                **scored,
+                "analysis_id": analysis_id,
+                "session_id": f"{analysis_id}:{index}",
+                "capture_sha256": "synthetic",
+                "provenance": provenance,
+                "is_mitigated": False,
+            }
+            rows.append(map_risk_to_frontend_format(record))
+        database.save_analysis(analysis_id, "synthetic", "synthetic_demo_not_validation_baseline", rows, provenance)
+        return rows
 
-    database.save_analysis(analysis_id, "synthetic", "synthetic_demo_not_validation_baseline", evaluated, provenance)
+    evaluated = await asyncio.to_thread(_evaluate_and_save)
 
     for record in evaluated:
         await broadcast_message(json.dumps(record, default=str))
@@ -600,8 +609,9 @@ async def export_report(kind: str, analysis_id: str = Query(..., min_length=1, m
         raise HTTPException(404, "Analysis not found")
     generator, media_type = generators[kind]
     content = await asyncio.to_thread(generator, rows)
+    ext_map = {"json": "json", "html": "html", "pdf": "pdf", "ids": "rules", "stix": "json"}
     return Response(content=content, media_type=media_type,
-                    headers={"Content-Disposition": f'attachment; filename="securemailscope_report.{kind}"',
+                    headers={"Content-Disposition": f'attachment; filename="securemailscope_report.{ext_map[kind]}"',
                              "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
 
 

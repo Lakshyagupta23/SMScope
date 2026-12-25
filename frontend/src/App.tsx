@@ -51,6 +51,7 @@ export default function App() {
     let disposed = false;
     let ws: WebSocket | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let retryMs = 2000;
     const controller = new AbortController();
     const loadHistory = async () => {
       try {
@@ -73,9 +74,14 @@ export default function App() {
             setError(text(data.message, text(data.detail, 'WebSocket authorization or stream error. Check System Config.')));
             return;
           }
-          if (data.type === 'authenticated' || data.type === 'auth_ok') { setError(''); setConnected(true); return; }
+          if (data.type === 'authenticated' || data.type === 'auth_ok') { retryMs = 2000; setError(''); setConnected(true); return; }
           if (data.type === 'bulk_mitigate' || data.type === 'response_result' || data.type === 'response_outcomes') {
             setSessions(previous => applyResponse(previous, data));
+            return;
+          }
+          if (data.type === 'snapshot' && Array.isArray(data.sessions)) {
+            setConnected(true);
+            setSessions(mergeSessions([], data.sessions as unknown[]));
             return;
           }
           const incoming = data.type === 'session' ? record(data.session ?? data.data) : data;
@@ -94,7 +100,11 @@ export default function App() {
           setError('WebSocket authorization denied. Update the API token in System Config.');
           return;
         }
-        if (!disposed) timer = setTimeout(() => { void loadHistory(); connect(); }, 3000);
+        if (!disposed) {
+          const delay = retryMs;
+          retryMs = Math.min(30000, Math.round(retryMs * 1.8));
+          timer = setTimeout(() => { if (!document.hidden) void loadHistory(); connect(); }, delay);
+        }
       };
       ws.onerror = () => setConnected(false);
     };

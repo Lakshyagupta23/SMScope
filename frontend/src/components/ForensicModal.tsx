@@ -14,8 +14,8 @@ export function ForensicModal({ session, onClose }: { session: Session | null; o
   if (!session) return null;
   const intel = record(session.threat_intel);
   const findings = Array.isArray(intel.findings) ? intel.findings : [];
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6">
-    <section role="dialog" aria-modal="true" aria-labelledby="forensic-title" className="bg-surface border border-primary/30 max-w-6xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-6">
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <section role="dialog" aria-modal="true" aria-labelledby="forensic-title" className="bg-slate-950/95 border border-primary/30 rounded-xl max-w-6xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-6 shadow-2xl">
       <div className="flex items-start justify-between gap-4"><div><h2 id="forensic-title" className="text-xl">Session evidence</h2><p className="text-xs text-gray-400 break-all">{session.session_id} · analysis: {session.analysis_id ?? 'Unknown / legacy record'}</p></div>
         <button aria-label="Close session evidence" onClick={onClose}><X /></button></div>
       <p className={statusColor(session.status)}>{session.status} · {session.score === null ? 'Unscored' : `Heuristic posture score ${session.score}/100`} · assessment: {session.assessment_status}</p>
@@ -51,8 +51,9 @@ export function ForensicModal({ session, onClose }: { session: Session | null; o
       <h3 className="text-primary">Extracted X.509 certificates ({session.certificates.length})</h3>
       {!session.certificates.length && <p className="text-xs text-gray-400">No certificates visible in this record. Missing capture data, resumption and encrypted TLS 1.3 handshakes can limit visibility.</p>}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{session.certificates.map((cert, i) => {
-        const trust = record(cert.trust_validation);
-        const verified = triState(trust.trusted ?? trust.is_trusted ?? cert.trusted);
+        const trust = record(cert.certificate_validation ?? cert.trust_validation);
+        const verified = triState(trust.trusted ?? trust.is_trusted ?? cert.trusted)
+          ?? (trust.status === 'VALID' ? true : trust.status === 'INVALID' ? false : null);
         const severity = text(cert.severity, 'unknown');
         const color = cert.error || severity === 'error' || severity === 'critical' ? 'border-red-500/40 text-red-300' :
           severity === 'high' || severity === 'elevated' ? 'border-amber-500/40 text-amber-300' :

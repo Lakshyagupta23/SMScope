@@ -103,7 +103,9 @@ export function Floating3DParticles({
   })
 
   const colorRef = React.useRef(color)
-  colorRef.current = color
+  React.useEffect(() => {
+    colorRef.current = color
+  }, [color])
 
   React.useEffect(() => {
     const canvas = canvasRef.current

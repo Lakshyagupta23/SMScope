@@ -12,9 +12,11 @@ export function PCAPIngest({ onAnalysis }: { onAnalysis: (id: string) => void })
   const [result, setResult] = useState<JsonRecord | null>(null);
   const [error, setError] = useState('');
   const [analysisId, setAnalysisId] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const run = async (file?: File) => {
     if (busy) return;
     if (file && !/\.pcap(ng)?$/i.test(file.name)) { setError('Select a .pcap or .pcapng capture.'); return; }
+    if (file && file.size > 50 * 1024 * 1024) { setError('Capture exceeds the 50 MB upload limit.'); return; }
     setBusy(true); setError(''); setResult(null); setAnalysisId(null);
     setName(file?.name ?? 'Synthetic demo fixture (mixed scenarios)');
     const form = new FormData();
@@ -40,10 +42,22 @@ export function PCAPIngest({ onAnalysis }: { onAnalysis: (id: string) => void })
     <CyberCard className="space-y-6" trailColor="bg-cyan-500/50">
       <p className="text-sm text-slate-400 leading-relaxed">Upload a capture for passive analysis. Missing handshakes, encrypted certificates and incomplete flows remain explicitly unassessed.</p>
       
-      <label className="block border-2 border-dashed border-cyan-500/30 bg-cyan-950/20 hover:bg-cyan-900/30 transition-colors rounded-xl p-10 text-center cursor-pointer group">
+      <label
+        onDragOver={e => { e.preventDefault(); if (!busy) setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={e => {
+          e.preventDefault();
+          setDragging(false);
+          const f = e.dataTransfer.files?.[0];
+          if (f) void run(f);
+        }}
+        className={`block border-2 border-dashed transition-colors rounded-xl p-10 text-center cursor-pointer group focus-within:ring-2 focus-within:ring-cyan-400 ${
+          dragging ? 'border-cyan-400 bg-cyan-900/40' : 'border-cyan-500/30 bg-cyan-950/20 hover:bg-cyan-900/30'
+        }`}
+      >
         <span className="block text-cyan-400 font-semibold mb-2 group-hover:text-cyan-300 transition-colors drop-shadow-[0_0_8px_rgba(6,182,212,0.5)]">Select PCAP / PCAPNG</span>
-        <span className="block text-xs text-slate-500 mb-6">Drop your packet capture file here or click to browse</span>
-        <input className="hidden" aria-label="Upload packet capture" type="file" accept=".pcap,.pcapng" disabled={busy} onChange={e => { const f = e.target.files?.[0]; if (f) void run(f); e.target.value = ''; }} />
+        <span className="block text-xs text-slate-500 mb-6">Drop your packet capture file here (max 50 MB) or click to browse</span>
+        <input className="sr-only" aria-label="Upload packet capture" type="file" accept=".pcap,.pcapng" disabled={busy} onChange={e => { const f = e.target.files?.[0]; if (f) void run(f); e.target.value = ''; }} />
       </label>
       
       <div className="flex flex-col items-start gap-4 mt-6">

@@ -83,7 +83,9 @@ export function normalizeSession(value: unknown): Session {
   let status: SessionStatus = statuses.includes(r.status as SessionStatus) ? r.status as SessionStatus : 'unknown';
   if (status === 'secure' && (score === null || r.assessment_status === 'unknown' || r.assessment_status === 'unassessed')) status = 'unknown';
   const fs = record(r.forward_secrecy);
-  const trustResult = record(r.trust_validation ?? r.certificate_trust);
+  const trustResult = record(r.certificate_validation ?? r.trust_validation ?? r.certificate_trust);
+  const derivedTrust = triState(trustResult.trusted ?? trustResult.is_trusted ?? r.trust)
+    ?? (trustResult.status === 'VALID' ? true : trustResult.status === 'INVALID' ? false : null);
   const risk_factors = strings(r.risk_factors);
   return {
     ...r, session_id, analysis_id, id: session_id, src_ip: src, dst_ip: dst,
@@ -93,7 +95,7 @@ export function normalizeSession(value: unknown): Session {
     tls_version: text(r.tls_version, '') || null,
     cipher_suite: text(r.cipher_suite, '') || null,
     forward_secrecy: { ...fs, has_forward_secrecy: triState(fs.has_forward_secrecy), reason: text(fs.reason, 'Insufficient evidence') },
-    trust: triState(trustResult.trusted ?? trustResult.is_trusted ?? r.trust),
+    trust: derivedTrust,
     certificates: Array.isArray(r.certificates) ? r.certificates.map(record) : [],
     risk_factors, remediations: strings(r.remediations),
     component_statuses: record(r.component_statuses ?? r.components),
@@ -136,7 +138,8 @@ export function applyResponse(sessions: Session[], value: unknown): Session[] {
 
 export function tlsLabel(session: Session): string {
   if (session.tls_version) return session.tls_version;
-  return session.plaintext_observed === true || session.encryption_status === 'plaintext' || session.encryption_state === 'plaintext'
+  const encState = String(session.encryption_state ?? '');
+  return session.plaintext_observed === true || session.encryption_status === 'plaintext' || /plaintext/i.test(encState)
     ? 'Plaintext (observed)' : 'Unknown / not visible';
 }
 

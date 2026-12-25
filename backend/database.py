@@ -2,12 +2,22 @@
 import json
 import os
 from pathlib import Path
-from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, inspect, text
+from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, event, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.sql import func
 
 DB_PATH = os.getenv("SECUREMAILSCOPE_DATABASE_URL", "sqlite:///" + str(Path(__file__).with_name("securemailscope.db")))
-engine = create_engine(DB_PATH, connect_args={"check_same_thread": False, "timeout": 30})
+connect_args = {"check_same_thread": False, "timeout": 30} if DB_PATH.startswith("sqlite") else {}
+engine = create_engine(DB_PATH, connect_args=connect_args)
+
+if DB_PATH.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragmas(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.execute("PRAGMA busy_timeout=30000")
+        cursor.close()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 

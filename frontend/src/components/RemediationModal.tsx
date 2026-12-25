@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, ShieldAlert, CheckSquare, Square } from 'lucide-react';
 import { apiFetch, errorMessage, getApiToken } from '../lib/api';
 import { display, isVerifiedResponse, record, text } from '../lib/sessions';
@@ -9,6 +9,11 @@ export function RemediationModal({ onClose, sessions }: { onClose: () => void; s
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<JsonRecord | null>(null);
   const [error, setError] = useState('');
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [busy, onClose]);
   const analyses = [...new Set(sessions.map(s => s.analysis_id))];
   const analysisId = analyses.length === 1 ? analyses[0] : null;
   const endpoints = [...new Set(sessions.flatMap(s => [s.src, s.dst]))].filter(ip => ip !== 'Unknown');
@@ -29,7 +34,7 @@ export function RemediationModal({ onClose, sessions }: { onClose: () => void; s
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-6" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-6" onClick={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <section
         role="dialog"
         aria-modal="true"
@@ -94,7 +99,7 @@ export function RemediationModal({ onClose, sessions }: { onClose: () => void; s
           )}
 
           {/* Endpoint checkboxes */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {endpoints.map(ip => (
               <label
                 key={ip}

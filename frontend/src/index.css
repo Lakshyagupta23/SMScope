@@ -45,6 +45,10 @@
     color: #facc15;
     text-shadow: 0 0 10px rgba(250, 204, 21, 0.5);
   }
+  .text-glow-amber-400 {
+    color: #fbbf24;
+    text-shadow: 0 0 10px rgba(251, 191, 36, 0.45);
+  }
   .text-glow-red-400 {
     color: #f87171;
     text-shadow: 0 0 10px rgba(248, 113, 113, 0.5);

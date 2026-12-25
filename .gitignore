@@ -1,0 +1,8 @@
+﻿
+# Runtime state and secrets (added during security audit)
+backend/.env
+backend/securemailscope.db
+backend/securemailscope.db-shm
+backend/securemailscope.db-wal
+backend/fw_blocklist.txt
+backend/soc_incidents.log

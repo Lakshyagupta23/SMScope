@@ -13,6 +13,7 @@ export function SystemConfig({ analysisId }: { analysisId: string }) {
   const [healthError, setHealthError] = useState('');
   const [message, setMessage] = useState('');
   const [flushing, setFlushing] = useState(false);
+  const [confirmFlush, setConfirmFlush] = useState(false);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let disposed = false;
@@ -29,7 +30,11 @@ export function SystemConfig({ analysisId }: { analysisId: string }) {
     return () => { disposed = true; controller.abort(); clearInterval(timer); };
   }, [revision]);
   const flush = async () => {
-    setFlushing(true); setMessage('');
+    if (!confirmFlush) {
+      setConfirmFlush(true);
+      return;
+    }
+    setFlushing(true); setConfirmFlush(false); setMessage('');
     try {
       const response = await apiFetch('/api/sessions/flush', { method: 'DELETE' });
       const data = record(await response.json());
@@ -52,7 +57,7 @@ export function SystemConfig({ analysisId }: { analysisId: string }) {
         </label>
         <button type="submit" className="cybr-btn">Save Token & Reconnect<span className="cybr-btn__glitch">Save Token & Reconnect</span><span className="cybr-btn__tag">AUTH</span></button>
       </form>
-      <p className="text-xs text-slate-500 leading-relaxed border-l-2 border-cyan-500/30 pl-3">Stored only in sessionStorage for this tab, OR globally bypassed by setting <strong>VITE_API_TOKEN</strong> in Vercel environment variables. Configure SECUREMAILSCOPE_API_TOKEN on the backend. Without a configured backend token, only permitted loopback passive analysis is available. Capture, response and flush require a configured token.</p>
+      <p className="text-xs text-slate-500 leading-relaxed border-l-2 border-cyan-500/30 pl-3">Stored only in sessionStorage for this browser tab (never in Vite build variables or URLs). Configure SECUREMAILSCOPE_API_TOKEN on the backend. Without a configured backend token, only permitted loopback passive analysis is available. Capture, response, and flush require a configured token.</p>
     </CyberCard>
     
     {message && <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-lg"><p role="status" className="text-emerald-400 text-sm font-medium">{message}</p></div>}
@@ -96,9 +101,16 @@ export function SystemConfig({ analysisId }: { analysisId: string }) {
     <CyberCard className="space-y-4 border-rose-500/20" trailColor="bg-rose-500/50">
       <h3 className="text-xl font-bold text-rose-400">Clear Storage</h3>
       <p className="text-sm text-slate-400 mb-4">This deletes backend session records across analyses, not just the selected dataset.</p>
-      <button onClick={() => void flush()} disabled={flushing || !getApiToken()} className="px-6 py-3 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-bold rounded-lg uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed w-full sm:w-auto">
-        {flushing ? 'Awaiting flush response…' : 'Flush Database'}
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button onClick={() => void flush()} disabled={flushing || !getApiToken()} className="px-6 py-3 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-bold rounded-lg uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed w-full sm:w-auto">
+          {flushing ? 'Awaiting flush response…' : confirmFlush ? 'Confirm Permanent Flush' : 'Flush Database'}
+        </button>
+        {confirmFlush && !flushing && (
+          <button onClick={() => setConfirmFlush(false)} className="px-4 py-3 border border-white/10 text-slate-300 hover:text-white rounded-lg text-sm">
+            Cancel
+          </button>
+        )}
+      </div>
     </CyberCard>
   </div>;
 }

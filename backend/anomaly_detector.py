@@ -75,14 +75,11 @@ class MLAnomalyDetector:
         self.status = "disabled"
         self.reason = "ML is opt-in; no model loaded."
         if not (enabled("SECUREMAILSCOPE_ML_ENABLED") if enable is None else enable):
-            # For the SIH Demo, if nothing is set in the environment, we default to enabling the shipped demo model.
-            if enable is None and os.getenv("SECUREMAILSCOPE_ML_ENABLED") is None:
-                enable = True
-            else:
-                return
+            return
         self.status = "unavailable"
-        path = model_path or os.getenv("SECUREMAILSCOPE_ML_MODEL", "models/sih_anomaly_detector.joblib")
-        pin = trusted_sha256 or os.getenv("SECUREMAILSCOPE_ML_SHA256", "3f4b8357d9c1022fe67dda0a514575069e3d838ea5430555e529989991af96b9")
+        default_model = str(Path(__file__).resolve().parent / "models" / "sih_anomaly_detector.joblib")
+        path = model_path or os.getenv("SECUREMAILSCOPE_ML_MODEL", default_model)
+        pin = trusted_sha256 or os.getenv("SECUREMAILSCOPE_ML_SHA256", "")
         if not path or len(pin) != 64:
             self.reason = "A reviewed model path and trusted SHA256 are required."
             return
