@@ -9,6 +9,22 @@ export function RemediationModal({ onClose, sessions }: { onClose: () => void; s
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<JsonRecord | null>(null);
   const [error, setError] = useState('');
+  const [mode, setMode] = useState<{ dryRun: boolean | null; enabled: boolean | null }>({ dryRun: null, enabled: null });
+  useEffect(() => {
+    const controller = new AbortController();
+    apiFetch('/api/health', { signal: controller.signal })
+      .then(r => r.json())
+      .then(d => {
+        const h = record(d);
+        setMode({
+          dryRun: typeof h.ips_dry_run === 'boolean' ? h.ips_dry_run : null,
+          enabled: typeof h.response_enabled === 'boolean' ? h.response_enabled : null,
+        });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  const isDryRun = mode.dryRun !== false || mode.enabled === false;
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose(); };
     window.addEventListener('keydown', onKeyDown);
@@ -64,9 +80,11 @@ export function RemediationModal({ onClose, sessions }: { onClose: () => void; s
           <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 space-y-2">
             <p className="text-amber-300 text-sm font-semibold">What does this do?</p>
             <p className="text-slate-300 text-sm leading-relaxed">
-              This sends a <strong>dry-run firewall block command</strong> to the backend for each selected IP address.
-              On this prototype it logs the intent and validates the target — <strong>no actual firewall rule is applied</strong>.
-              In a production deployment this would issue an OS-level firewall rule (e.g. <code>iptables</code>) to block the flagged endpoint.
+              {mode.dryRun === null
+                ? 'This sends a response block request to the backend for each selected IP address. Actual enforcement depends on the backend IPS_DRY_RUN and ENABLE_ACTIVE_RESPONSE settings.'
+                : isDryRun
+                  ? <>This sends a <strong>dry-run firewall block request</strong> to the backend for each selected IP address. Currently dry-run or inactive mode is reported, so <strong>no OS firewall rule is applied</strong>.</>
+                  : <>Backend reports <strong>active enforcement mode</strong>. Submitting may apply OS-level firewall rules (e.g. <code>iptables</code>) for the selected endpoints.</>}
             </p>
             <p className="text-xs text-amber-400">
               ⚠ A weak cryptographic posture is not proof of malicious intent. Response does not change the captured posture score.
@@ -126,7 +144,7 @@ export function RemediationModal({ onClose, sessions }: { onClose: () => void; s
             onClick={() => void deploy()}
             className="w-full border border-red-500/50 bg-red-500/10 text-red-400 hover:bg-red-500/20 px-4 py-3 rounded-lg font-medium text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {busy ? 'Awaiting response receipts…' : `Submit dry-run response for ${selected.length} selected endpoint${selected.length !== 1 ? 's' : ''}`}
+            {busy ? 'Awaiting response receipts…' : `Submit ${mode.dryRun === null ? '' : isDryRun ? 'dry-run ' : ''}response for ${selected.length} selected endpoint${selected.length !== 1 ? 's' : ''}`}
           </button>
 
           {error && <p role="alert" className="text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded-lg p-3">{error}</p>}
@@ -137,7 +155,7 @@ export function RemediationModal({ onClose, sessions }: { onClose: () => void; s
               <p className="text-sm font-medium text-slate-300">Backend outcome: <span className="text-cyan-400">{text(result.status)}</span> · {text(result.message, '')}</p>
               {Object.entries(record(result.ips_results)).map(([ip, receipt]) => (
                 <div key={ip} className={`border rounded-lg p-3 text-xs ${isVerifiedResponse(receipt) ? 'border-blue-400/50 bg-blue-500/10 text-blue-300' : 'border-white/10 text-slate-400'}`}>
-                  <p className="font-medium mb-2">{ip}: {isVerifiedResponse(receipt) ? '✓ Verified enforcement receipt' : '⚠ No verified mitigation (dry-run)'}</p>
+                  <p className="font-medium mb-2">{ip}: {isVerifiedResponse(receipt) ? '✓ Verified enforcement receipt' : '⚠ No verified mitigation receipt'}</p>
                   <pre className="whitespace-pre-wrap break-words text-[10px] opacity-80">{display(receipt)}</pre>
                 </div>
               ))}

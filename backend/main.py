@@ -172,6 +172,9 @@ async def websocket_endpoint(websocket: WebSocket):
         return
     await websocket.accept()
     sender = None
+    sender = None
+    close_code = 1000
+
     async def send_queued(queue):
         while True:
             await asyncio.wait_for(websocket.send_text(await queue.get()), 10)
@@ -185,7 +188,7 @@ async def websocket_endpoint(websocket: WebSocket):
         api_auth.authorize(websocket.client.host if websocket.client else "", websocket.headers.get("origin"), frame.get("token", ""))
         queue = asyncio.Queue(maxsize=WS_QUEUE_MAX)
         active_websockets[websocket] = queue
-        rows = await asyncio.to_thread(database.get_recent_sessions, 200)
+        rows = await asyncio.to_thread(database.get_recent_sessions, 1000)
         # Replays use the same immutable session_id as history; clients upsert by id.
         await asyncio.wait_for(websocket.send_json({"type": "snapshot", "sessions": [_map_row(row) for row in rows]}), 10)
         sender = asyncio.create_task(send_queued(queue))
@@ -199,7 +202,9 @@ async def websocket_endpoint(websocket: WebSocket):
                 sender.result()
             if len(receiver.result()) > 8192:
                 raise ValueError("Oversize frame")
-    except (WebSocketDisconnect, HTTPException, ValueError, asyncio.TimeoutError, RuntimeError):
+    except HTTPException as exc:
+        close_code = 4403 if exc.status_code == 403 else 4401
+    except (WebSocketDisconnect, ValueError, asyncio.TimeoutError, RuntimeError):
         pass
     finally:
         active_websockets.pop(websocket, None)
@@ -208,7 +213,7 @@ async def websocket_endpoint(websocket: WebSocket):
             with suppress(asyncio.CancelledError, Exception):
                 await sender
         with suppress(Exception):
-            await websocket.close(code=1000)
+            await websocket.close(code=close_code)
 
 
 class ParserFailure(Exception):
@@ -374,77 +379,78 @@ async def run_demo_simulation():
         "note": "Synthetic payload for SIH demonstration purposes only",
     }
 
+    # Synthetic scenarios using RFC 5737 documentation IP ranges only (no real third-party IPs).
     DEMO_SESSIONS = [
-        # 1. SECURE: Gmail IMAP TLSv1.3 - score ~100
-        {"src_ip": "10.0.1.7", "dst_ip": "209.85.220.69", "dst_port": 993, "proto": "TCP",
-         "server_name": "imap.gmail.com", "email_protocol": "IMAP",
+        # 1. Incomplete TLSv1.3 sample (missing cert evidence -> status unknown)
+        {"src_ip": "192.0.2.7", "dst_ip": "198.51.100.10", "dst_port": 993, "proto": "TCP",
+         "server_name": "imap.example.test", "email_protocol": "IMAP",
          "selected_tls_version": "TLSv1.3", "selected_cipher_suite": "TLS_AES_256_GCM_SHA384",
          "server_hello_seen": True, "encryption_state": "encrypted",
          "forward_secrecy": {"has_forward_secrecy": True, "reason": "ECDHE key exchange observed"},
          "flow_bytes": 92410, "pkt_count": 210},
-        # 2. CRITICAL: Plaintext SMTP port 25 - score ~50
-        {"src_ip": "10.0.1.22", "dst_ip": "198.41.0.4", "dst_port": 25, "proto": "TCP",
+        # 2. Plaintext SMTP port 25
+        {"src_ip": "192.0.2.22", "dst_ip": "198.51.100.25", "dst_port": 25, "proto": "TCP",
          "server_name": None, "email_protocol": "SMTP",
          "selected_tls_version": None, "selected_cipher_suite": None,
          "server_hello_seen": False, "encryption_state": "plaintext",
-         "payload_is_plaintext": True, "plaintext_payload_hex": "4d41494c2046524f4d3a3c61646d696e407465737430302e636f6d3e",
+         "payload_is_plaintext": True, "plaintext_payload_hex": "4d41494c2046524f4d3a3c61646d696e406578616d706c652e746573743e",
          "forward_secrecy": {"has_forward_secrecy": None, "reason": "No TLS observed"},
          "flow_bytes": 8900, "pkt_count": 32},
-        # 3. CRITICAL: SSLv3 + 3DES - score ~10
-        {"src_ip": "10.0.1.88", "dst_ip": "185.107.80.10", "dst_port": 443, "proto": "TCP",
-         "server_name": "legacy-mail.corp", "email_protocol": "HTTPS",
+        # 3. SSLv3 + 3DES
+        {"src_ip": "192.0.2.88", "dst_ip": "203.0.113.10", "dst_port": 443, "proto": "TCP",
+         "server_name": "legacy-mail.example.test", "email_protocol": "HTTPS",
          "selected_tls_version": "SSLv3", "selected_cipher_suite": "SSL_RSA_WITH_3DES_EDE_CBC_SHA",
          "server_hello_seen": True, "encryption_state": "encrypted",
          "forward_secrecy": {"has_forward_secrecy": False, "reason": "RSA key exchange has no forward secrecy"},
          "flow_bytes": 14300, "pkt_count": 45},
-        # 4. CRITICAL: RC4 cipher - score ~40
-        {"src_ip": "10.0.1.55", "dst_ip": "104.18.22.44", "dst_port": 443, "proto": "TCP",
-         "server_name": "mail.proton.me", "email_protocol": "HTTPS",
+        # 4. TLSv1.2 + RC4 cipher
+        {"src_ip": "192.0.2.55", "dst_ip": "198.51.100.44", "dst_port": 443, "proto": "TCP",
+         "server_name": "webmail.example.test", "email_protocol": "HTTPS",
          "selected_tls_version": "TLSv1.2", "selected_cipher_suite": "TLS_ECDHE_RSA_WITH_RC4_128_SHA",
          "server_hello_seen": True, "encryption_state": "encrypted",
          "forward_secrecy": {"has_forward_secrecy": True, "reason": "ECDHE key exchange observed"},
          "flow_bytes": 210800, "pkt_count": 420},
-        # 5. HIGH: TLSv1.1 deprecated - score ~65
-        {"src_ip": "10.0.1.19", "dst_ip": "173.194.68.108", "dst_port": 465, "proto": "TCP",
-         "server_name": "smtp.gmail.com", "email_protocol": "SMTPS",
+        # 5. TLSv1.1 deprecated
+        {"src_ip": "192.0.2.19", "dst_ip": "203.0.113.68", "dst_port": 465, "proto": "TCP",
+         "server_name": "smtps.example.test", "email_protocol": "SMTPS",
          "selected_tls_version": "TLSv1.1", "selected_cipher_suite": "TLS_RSA_WITH_AES_256_CBC_SHA",
          "server_hello_seen": True, "encryption_state": "encrypted",
          "forward_secrecy": {"has_forward_secrecy": False, "reason": "RSA key exchange has no forward secrecy"},
          "flow_bytes": 31200, "pkt_count": 88},
-        # 6. HIGH: TLSv1.2 + CBC + no FS - score ~75
-        {"src_ip": "10.0.1.14", "dst_ip": "52.96.32.18", "dst_port": 587, "proto": "TCP",
-         "server_name": "smtp.office365.com", "email_protocol": "SMTP",
+        # 6. TLSv1.2 + CBC + no FS
+        {"src_ip": "192.0.2.14", "dst_ip": "198.51.100.32", "dst_port": 587, "proto": "TCP",
+         "server_name": "submit.example.test", "email_protocol": "SMTP",
          "selected_tls_version": "TLSv1.2", "selected_cipher_suite": "TLS_RSA_WITH_AES_128_CBC_SHA",
          "server_hello_seen": True, "encryption_state": "encrypted",
          "forward_secrecy": {"has_forward_secrecy": False, "reason": "RSA static key exchange, no PFS"},
          "flow_bytes": 43200, "pkt_count": 120},
-        # 7. SECURE: Office365 SMTP ECDHE - score ~100
-        {"src_ip": "10.0.1.33", "dst_ip": "40.101.81.32", "dst_port": 587, "proto": "TCP",
-         "server_name": "smtp.office365.com", "email_protocol": "SMTP",
+        # 7. Incomplete TLSv1.2 ECDHE sample (missing cert evidence -> status unknown)
+        {"src_ip": "192.0.2.33", "dst_ip": "203.0.113.81", "dst_port": 587, "proto": "TCP",
+         "server_name": "relay.example.test", "email_protocol": "SMTP",
          "selected_tls_version": "TLSv1.2", "selected_cipher_suite": "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
          "server_hello_seen": True, "encryption_state": "encrypted",
          "forward_secrecy": {"has_forward_secrecy": True, "reason": "ECDHE key exchange observed"},
          "flow_bytes": 67800, "pkt_count": 180},
-        # 8. CRITICAL: MD5-based RC4 suite
-        {"src_ip": "10.0.1.60", "dst_ip": "66.211.168.0", "dst_port": 25, "proto": "TCP",
-         "server_name": "smtp.sendgrid.net", "email_protocol": "SMTP",
+        # 8. MD5-based RC4 suite
+        {"src_ip": "192.0.2.60", "dst_ip": "198.51.100.88", "dst_port": 25, "proto": "TCP",
+         "server_name": "mx.example.test", "email_protocol": "SMTP",
          "selected_tls_version": "TLSv1.2", "selected_cipher_suite": "TLS_RSA_WITH_RC4_128_MD5",
          "server_hello_seen": True, "encryption_state": "encrypted",
          "forward_secrecy": {"has_forward_secrecy": False, "reason": "RSA key exchange, no forward secrecy"},
          "flow_bytes": 23400, "pkt_count": 60},
-        # 9. SECURE: Let's Encrypt TLS 1.3
-        {"src_ip": "10.0.1.41", "dst_ip": "8.8.8.8", "dst_port": 443, "proto": "TCP",
-         "server_name": "api.emailsec.io", "email_protocol": "HTTPS",
+        # 9. Incomplete TLSv1.3 sample (missing cert evidence -> status unknown)
+        {"src_ip": "192.0.2.41", "dst_ip": "203.0.113.41", "dst_port": 443, "proto": "TCP",
+         "server_name": "api.example.test", "email_protocol": "HTTPS",
          "selected_tls_version": "TLSv1.3", "selected_cipher_suite": "TLS_AES_256_GCM_SHA384",
          "server_hello_seen": True, "encryption_state": "encrypted",
          "forward_secrecy": {"has_forward_secrecy": True, "reason": "TLS 1.3 always provides forward secrecy"},
          "flow_bytes": 18900, "pkt_count": 55},
-        # 10. HIGH: TLSv1.0 deprecated
-        {"src_ip": "10.0.1.99", "dst_ip": "74.125.28.109", "dst_port": 993, "proto": "TCP",
-         "server_name": "imap.legacy-corp.in", "email_protocol": "IMAP",
+        # 10. TLSv1.0 deprecated
+        {"src_ip": "192.0.2.99", "dst_ip": "203.0.113.99", "dst_port": 993, "proto": "TCP",
+         "server_name": "imap-legacy.example.test", "email_protocol": "IMAP",
          "selected_tls_version": "TLSv1.0", "selected_cipher_suite": "TLS_RSA_WITH_AES_128_CBC_SHA",
          "server_hello_seen": True, "encryption_state": "encrypted",
-         "forward_secrecy": {"has_forward_secrecy": False, "reason": "RSA key exchange, no forward secrecy"},
+         "forward_secrecy": {"has_forward_secrecy": False, "reason": "RSA key exchange no forward secrecy"},
          "flow_bytes": 12100, "pkt_count": 38},
     ]
 
@@ -623,7 +629,7 @@ async def flush_database():
     global _last_analysis
     await asyncio.to_thread(database.flush_sessions)
     _last_analysis = []
-    await broadcast_message(json.dumps({"type": "snapshot", "sessions": []}))
+    await broadcast_message(json.dumps({"type": "snapshot", "reason": "flush", "sessions": []}))
     return {"status": "success", "message": "Analysis history removed; response audit retained"}
 
 
@@ -632,10 +638,19 @@ async def health():
     db = await asyncio.to_thread(database.readiness)
     tshark = os.getenv("TSHARK_PATH") or shutil.which("tshark")
     parser_ready = bool(tshark and Path(tshark).is_file() and importlib.util.find_spec("pyshark"))
-    detector = getattr(risk_engine, "_anomaly_detector", None) or getattr(risk_engine, "detector", None)
+    ai_engine = getattr(getattr(risk_engine, "anomaly_detector", None), "ai_engine", None)
+    ml_status = (
+        "loaded_not_validated"
+        if getattr(ai_engine, "is_fitted", False)
+        else getattr(ai_engine, "status", "unavailable_or_not_loaded")
+    )
+    cti_feed_configured = bool(os.getenv("SECUREMAILSCOPE_CTI_FEED", "").strip())
+    vt_enabled = os.getenv("SECUREMAILSCOPE_ENABLE_VT", "").lower() in ("1", "true", "yes") and bool(os.getenv("VT_API_KEY", "").strip())
+    cti_status = "configured" if (cti_feed_configured or vt_enabled) else "disabled"
     return {"status": "ready_for_passive_analysis" if parser_ready and db == "ready" else "degraded",
             "version": "2.1.0", "database": db, "parser": "available_not_self_tested" if parser_ready else "unavailable",
-            "ml": "loaded_not_validated" if getattr(detector, "is_fitted", False) else "unavailable_or_not_loaded",
+            "ml": ml_status,
+            "cti": cti_status,
             "yara": "installed_not_self_tested" if importlib.util.find_spec("yara") else "unavailable",
             "live_capture_active": False, "capture": capture_state, "ips_dry_run": ips_engine.IPS_DRY_RUN_DEFAULT,
             "response_enabled": os.getenv("ENABLE_ACTIVE_RESPONSE", "0") == "1",

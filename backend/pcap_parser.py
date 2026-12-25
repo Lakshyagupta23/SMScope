@@ -250,7 +250,7 @@ def parse_pcap(file_path, *, email_ports=None, timeout=60, max_capture_bytes=134
                         cipher_suite_id=None, key_exchange=None, forward_secrecy=None, ciphers=[], offered_versions=[],
                         certificates=[], cert_count=0, certificate_errors=[], ja3=None, hex_dump=None,
                         packet_count=0, total_bytes=0, start_time=timestamp, end_time=timestamp, flow_duration=0,
-                        inter_arrival_times=[], mean_iat=0, payload_entropy=0, is_known_malicious=False,
+                        inter_arrival_times=[], mean_iat=0, payload_entropy=0, is_known_malicious=None,
                         server_key_share=None, server_psk_selected=None, _client_hello=False, _server_hello=False,
                         _der_chain=[], _early_data=False, _tls_frames=[], _iat_sum=0, _last_time=timestamp,
                         _capture_truncated=False, _directions={"client_to_server": Direction(max_direction_bytes), "server_to_client": Direction(max_direction_bytes)})

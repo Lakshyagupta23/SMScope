@@ -31,13 +31,15 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   }
   return response;
 }
-export async function downloadReport(format: 'json' | 'html' | 'pdf', analysisId: string): Promise<void> {
+export type ReportFormat = 'json' | 'html' | 'pdf' | 'ids' | 'stix';
+const REPORT_EXT: Record<ReportFormat, string> = { json: 'json', html: 'html', pdf: 'pdf', ids: 'rules', stix: 'json' };
+export async function downloadReport(format: ReportFormat, analysisId: string): Promise<void> {
   if (!analysisId) throw new Error('Select an analysis ID before exporting.');
   const response = await apiFetch(`/api/report/${format}?analysis_id=${encodeURIComponent(analysisId)}`);
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
   link.href = url;
-  link.download = `securemailscope-${analysisId.replace(/[^a-zA-Z0-9_-]/g, '_')}.${format}`;
+  link.download = `securemailscope-${analysisId.replace(/[^a-zA-Z0-9_-]/g, '_')}.${REPORT_EXT[format]}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

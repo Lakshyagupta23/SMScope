@@ -9,15 +9,15 @@ SecureMailScope is designed as a deep-inspection engine for cryptographic and ne
 
 ## 2. Threat Intelligence (CTI) Limitations
 - **Rate Limiting**: The VirusTotal integration uses a free/standard API tier by default. If rate limits are exceeded, the system will explicitly report `CTI_UNAVAILABLE` rather than defaulting to "Clean".
-- **Local Database Dependency**: The offline OSINT database relies on static snapshots. Zero-day threats or newly spun-up malicious infrastructure will not be detected by the local database alone.
+- **Local Database Dependency**: Optional local reputation feeds require operator-supplied provenance and expiry (`SECUREMAILSCOPE_CTI_FEED`); zero-day threats or newly spun-up malicious infrastructure will not be detected by a static feed alone.
 - **False Negatives**: A lack of findings in CTI does NOT mean the IP/hash is benign; it only means it is not in the queried databases.
 
 ## 3. Machine Learning Limitations
-- **Cold Start Problem**: The `MLAnomalyDetector` requires a pre-trained `ai_engine_real.pkl` model. If the model is absent or corrupt, the system will explicitly report `ML_UNAVAILABLE`. It will not randomly generate anomaly scores.
+- **Cold Start & Opt-In ML**: The `MLAnomalyDetector` is strictly opt-in (`SECUREMAILSCOPE_ML_ENABLED=1`) and requires a reviewed `IsolationForest` bundle plus a matching 64-character SHA-256 pin (`SECUREMAILSCOPE_ML_SHA256`). Without them, the system reports `disabled` or `unavailable` and never fabricates anomaly scores.
 - **Concept Drift**: The Isolation Forest model is trained on a specific baseline. If the network topology or standard traffic behavior changes significantly, the model may generate false positives until retrained.
 
 ## 4. Active Response (IPS/SOAR) Limitations
-- **OS Dependency & Privileges**: The IPS engine relies on OS-level firewall commands (`netsh` on Windows, `iptables` on Linux). If the backend is running without Administrator/Root privileges, active blocking will fail. The system will explicitly report `MITIGATION_FAILED` or `PARTIAL_MITIGATION` in this scenario, though it will fall back to logging in a local blocklist file.
+- **OS Dependency & Privileges**: The IPS engine invokes Linux `iptables` commands when active enforcement is enabled (`ENABLE_ACTIVE_RESPONSE=1` and `IPS_DRY_RUN=0`). Without required privileges or on unsupported hosts, active blocking fails honestly rather than claiming mitigation succeeded.
 - **Distributed Attacks**: The current SOAR playbook generation is limited to blocking individual IPs. It does not dynamically interact with upstream BGP routers or cloud WAFs to mitigate large-scale DDoS attacks.
 
 ## 5. UI & Forensic Limitations

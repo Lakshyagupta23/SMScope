@@ -38,7 +38,11 @@ export function TargetMatrix({ stats, sessions }: { stats: SessionStats; session
         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
         <XAxis dataKey="name" hide />
         <YAxis domain={[0, 100]} stroke="rgba(255,255,255,0.2)" tick={{fill: '#94a3b8', fontSize: 12}} />
-        <Tooltip contentStyle={{backgroundColor: 'rgba(15,23,42,0.9)', border: '1px solid rgba(6,182,212,0.3)', borderRadius: '8px', backdropFilter: 'blur(8px)'}} />
+        <Tooltip
+          contentStyle={{backgroundColor: 'rgba(15,23,42,0.95)', border: '1px solid rgba(6,182,212,0.35)', borderRadius: '8px', backdropFilter: 'blur(8px)'}}
+          labelStyle={{color: '#e2e8f0'}}
+          itemStyle={{color: '#22d3ee'}}
+        />
         <Area type="monotone" dataKey="score" stroke="#06b6d4" strokeWidth={2} fill="url(#scoreGradient)" connectNulls={false} />
       </AreaChart>
     </ResponsiveContainer></div><p className="text-xs text-slate-500 mt-4">Missing scores are gaps; record order is not a measured rate or timeline.</p></CyberCard>
@@ -58,12 +62,15 @@ export function SessionTable({ sessions, onSelect }: { sessions: Session[]; onSe
       <tr>{['Session / analysis', 'Endpoints', 'Protocol / TLS', 'Posture', 'Evidence'].map(label => <th key={label} className="p-5">{label}</th>)}</tr>
     </thead>
     <tbody>{sessions.length === 0 && <tr><td colSpan={5} className="p-10 text-center text-slate-500">No records loaded in this scope. Security posture is unknown.</td></tr>}
-      {sessions.map(s => <tr key={s.session_id} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-        <td className="p-5 max-w-[240px] truncate"><button className="text-cyan-400 font-medium hover:text-cyan-300 transition-colors" onClick={() => onSelect(s)}>{s.session_id}</button><p className="text-xs text-slate-500 mt-1">{s.analysis_id ?? 'Legacy / unscoped'}</p></td>
+      {sessions.map(s => {
+        const isSynthetic = s.capture_sha256 === 'synthetic' || String((s.provenance as Record<string, unknown> | null)?.capture_source ?? '').startsWith('synthetic');
+        return <tr key={s.session_id} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
+        <td className="p-5 max-w-[240px] truncate"><button className="text-cyan-400 font-medium hover:text-cyan-300 transition-colors" onClick={() => onSelect(s)}>{s.session_id}</button>{isSynthetic && <span className="ml-2 inline-block text-[10px] font-mono uppercase tracking-wider text-amber-300 bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 rounded">Synthetic</span>}<p className="text-xs text-slate-500 mt-1">{s.analysis_id ?? 'Legacy / unscoped'}</p></td>
         <td className="p-5"><span className="text-slate-300">{s.src}</span><br /><span className="text-slate-500 text-xs">→ {s.dst}</span></td>
         <td className="p-5"><span className="font-medium text-slate-300">{s.protocol}</span><br /><span className="text-slate-500 text-xs">{tlsLabel(s)}</span></td>
         <td className={`p-5 font-medium ${statusColor(s.status).replace('text-', 'text-glow-')}`}>{s.status}<br /><span className="text-xs text-slate-400 font-normal">{s.score === null ? 'Unscored' : `${s.score}/100`}</span>{s.is_mitigated && <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-emerald-400 uppercase tracking-wider bg-emerald-400/10 px-2 py-0.5 rounded border border-emerald-400/20">Mitigated</span>}</td>
         <td className="p-5 max-w-sm truncate text-slate-400 text-xs" title={s.reason}>{s.reason}</td>
-      </tr>)}
+      </tr>;
+      })}
     </tbody></table></CyberCard>;
 }

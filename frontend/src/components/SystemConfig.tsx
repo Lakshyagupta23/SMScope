@@ -11,7 +11,7 @@ export function SystemConfig({ analysisId }: { analysisId: string }) {
   const [token, setToken] = useState(getApiToken);
   const [health, setHealth] = useState<JsonRecord | null>(null);
   const [healthError, setHealthError] = useState('');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const [flushing, setFlushing] = useState(false);
   const [confirmFlush, setConfirmFlush] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -34,14 +34,14 @@ export function SystemConfig({ analysisId }: { analysisId: string }) {
       setConfirmFlush(true);
       return;
     }
-    setFlushing(true); setConfirmFlush(false); setMessage('');
+    setFlushing(true); setConfirmFlush(false); setMessage(null);
     try {
       const response = await apiFetch('/api/sessions/flush', { method: 'DELETE' });
       const data = record(await response.json());
       if (!['success', 'flushed'].includes(text(data.status, ''))) throw new Error(`Flush not confirmed: ${text(data.message, text(data.status))}`);
       window.dispatchEvent(new Event('db-flushed'));
-      setMessage('Backend confirmed database flush.');
-    } catch (e) { setMessage(errorMessage(e)); }
+      setMessage({ text: 'Backend confirmed database flush.', isError: false });
+    } catch (e) { setMessage({ text: errorMessage(e), isError: true }); }
     finally { setFlushing(false); }
   };
   return <div className="space-y-8 animate-tech-drop">
@@ -50,7 +50,7 @@ export function SystemConfig({ analysisId }: { analysisId: string }) {
     <CyberCard className="space-y-5" trailColor="bg-cyan-500/50">
       <h3 className="text-xl font-bold text-slate-200">API Authentication</h3>
       <p className="text-sm text-slate-400">Backend: <span className="font-mono text-cyan-400">{BACKEND_URL}</span></p>
-      <form onSubmit={e => { e.preventDefault(); setApiToken(token); setMessage('Token saved for this browser tab; reconnecting.'); setRevision(n => n + 1); }} className="space-y-4 max-w-2xl">
+      <form onSubmit={e => { e.preventDefault(); setApiToken(token); setMessage({ text: 'Token saved for this browser tab; reconnecting.', isError: false }); setRevision(n => n + 1); }} className="space-y-4 max-w-2xl">
         <label className="block text-sm font-medium text-slate-300">API token
           <input type="password" autoComplete="off" spellCheck={false} value={token} onChange={e => setToken(e.target.value)} 
           className="block mt-2 w-full bg-slate-900/60 border border-white/10 rounded-lg p-3 text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600 shadow-inner" placeholder="Enter API Token..." />
@@ -60,7 +60,7 @@ export function SystemConfig({ analysisId }: { analysisId: string }) {
       <p className="text-xs text-slate-500 leading-relaxed border-l-2 border-cyan-500/30 pl-3">Stored only in sessionStorage for this browser tab (never in Vite build variables or URLs). Configure SECUREMAILSCOPE_API_TOKEN on the backend. Without a configured backend token, only permitted loopback passive analysis is available. Capture, response, and flush require a configured token.</p>
     </CyberCard>
     
-    {message && <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-lg"><p role="status" className="text-emerald-400 text-sm font-medium">{message}</p></div>}
+    {message && <div className={`p-4 border rounded-lg ${message.isError ? 'bg-rose-500/10 border-rose-500/30' : 'bg-emerald-500/10 border-emerald-500/30'}`}><p role={message.isError ? 'alert' : 'status'} className={`text-sm font-medium ${message.isError ? 'text-rose-400' : 'text-emerald-400'}`}>{message.text}</p></div>}
     
     <CyberCard className="space-y-5" trailColor="bg-purple-500/50">
       <h3 className="text-xl font-bold text-slate-200">Backend Health & Capabilities</h3>

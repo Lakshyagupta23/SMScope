@@ -12,7 +12,7 @@ export function ComponentHealth({ components }: { components: unknown }) {
     const status = typeof value === 'string' ? value : text(record(value).status, 'unknown / not reported');
     return <div key={name} className="border border-primary/20 p-3 text-xs">
       <h4 className="uppercase text-primary mb-2">{name}</h4><p className="text-gray-300">{status}</p>
-      {typeof value === 'object' && <pre className="mt-2 whitespace-pre-wrap break-words text-gray-400">{display(value)}</pre>}
+      {value !== null && typeof value === 'object' && <pre className="mt-2 whitespace-pre-wrap break-words text-gray-400">{display(value)}</pre>}
     </div>;
   })}</div>;
 }

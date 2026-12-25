@@ -36,7 +36,7 @@ For an explicit breakdown of platform boundaries and known limitations, see [LIM
 | `GET` | `/api/health` | Unauthenticated readiness check (DB, `tshark`/`pyshark`, optional modules) |
 | `WS` | `/ws/stream` | Real-time analysis snapshots and session updates |
 | `POST` | `/api/pcap/upload` | Upload and analyze a `.pcap` / `.pcapng` capture |
-| `POST` | `/api/pcap/demo` | Run analysis against bundled demo capture |
+| `POST` | `/api/pcap/demo` | Evaluates synthetic demo scenarios (RFC 5737 IPs, tagged `synthetic`) |
 | `GET` | `/api/sessions/history` | Retrieve stored session history |
 | `DELETE` | `/api/sessions/flush` | Clear session analysis history (retains response audit) |
 | `GET` | `/api/report/{kind}` | Export report (`json`, `html`, `pdf`, `ids`, `stix`) |

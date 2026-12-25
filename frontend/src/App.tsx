@@ -80,8 +80,14 @@ export default function App() {
             return;
           }
           if (data.type === 'snapshot' && Array.isArray(data.sessions)) {
+            retryMs = 2000;
+            setError('');
             setConnected(true);
-            setSessions(mergeSessions([], data.sessions as unknown[]));
+            setSessions(previous =>
+              data.reason === 'flush'
+                ? []
+                : mergeSessions(previous, data.sessions as unknown[])
+            );
             return;
           }
           const incoming = data.type === 'session' ? record(data.session ?? data.data) : data;

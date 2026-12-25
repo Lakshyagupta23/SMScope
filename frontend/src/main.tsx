@@ -5,8 +5,8 @@ import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <main className="dark text-foreground bg-background">
+    <div className="dark text-foreground bg-background">
       <App />
-    </main>
+    </div>
   </StrictMode>,
 )

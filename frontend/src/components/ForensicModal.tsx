@@ -41,7 +41,7 @@ export function ForensicModal({ session, onClose }: { session: Session | null; o
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">{[
         ['Packets', session.packet_count], ['Bytes', session.total_bytes], ['Duration (s)', session.flow_duration],
         ['Mean inter-arrival time (s)', session.mean_iat], ['Payload entropy', session.payload_entropy],
-        ['Indicator match observed', triLabel(triState(session.is_known_malicious))],
+        ['Indicator match observed', triLabel(triState(intel.is_known_malicious ?? session.is_known_malicious))],
       ].map(([label, value]) => <EvidenceValue key={String(label)} label={String(label)} value={value} />)}</div>
       <p className="text-xs text-gray-400">High ciphertext entropy is expected for encrypted data; these measurements alone do not identify malware.</p>
       <h3 className="text-primary">Threat intelligence evidence</h3>

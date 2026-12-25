@@ -3,23 +3,26 @@ import json
 
 base_url = "http://localhost:8000"
 
-endpoints = [
-    "/api/health",
-    "/api/sessions",
-    "/api/pcap/demo",
-    "/api/report/json",
-]
 
-for ep in endpoints:
-    url = base_url + ep
+def request(path, method="GET"):
+    req = urllib.request.Request(base_url + path, method=method)
+    with urllib.request.urlopen(req) as response:
+        data = json.loads(response.read().decode())
+        print(f"[{method} {path}] -> {response.status}")
+        print(json.dumps(data, indent=2)[:200] + "...\n")
+        return data
+
+
+if __name__ == "__main__":
+    for ep in ("/api/health", "/api/sessions/history?limit=10"):
+        try:
+            request(ep)
+        except Exception as e:
+            print(f"[{ep}] -> ERROR: {e}\n")
     try:
-        if "demo" in ep:
-            req = urllib.request.Request(url, method="POST")
-        else:
-            req = urllib.request.Request(url, method="GET")
-        with urllib.request.urlopen(req) as response:
-            data = json.loads(response.read().decode())
-            print(f"[{ep}] -> {response.status}")
-            print(json.dumps(data, indent=2)[:200] + "...\n")
+        demo = request("/api/pcap/demo", method="POST")
+        analysis_id = demo.get("analysis_id")
+        if analysis_id:
+            request(f"/api/report/json?analysis_id={analysis_id}")
     except Exception as e:
-        print(f"[{ep}] -> ERROR: {e}\n")
+        print(f"[demo/report] -> ERROR: {e}\n")

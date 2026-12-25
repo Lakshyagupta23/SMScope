@@ -7,6 +7,7 @@ import hashlib
 import io
 import math
 import os
+from pathlib import Path
 import platform
 
 SCHEMA_VERSION = "securemailscope.features.v2"
