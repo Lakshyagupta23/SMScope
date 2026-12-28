@@ -1,5 +1,6 @@
 # SecureMailScope: Passive Email Cryptography & PCAP Forensics Console
 
+[![CI](https://github.com/Lakshyagupta23/SMScope/actions/workflows/ci.yml/badge.svg)](https://github.com/Lakshyagupta23/SMScope/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live-Vercel-46E3B7.svg)](https://sm-scope.vercel.app)
 
