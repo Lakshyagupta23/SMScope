@@ -1,4 +1,8 @@
 # SecureMailScope: Passive Email Cryptography & PCAP Forensics Console
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live-Vercel-46E3B7.svg)](https://sm-scope.vercel.app)
+
 **Smart India Hackathon 2026 | Problem Statement 26159 | NTRO**
 
 SecureMailScope is a full-stack forensic analysis platform for inspecting email traffic captures (SMTP, IMAP, POP3) and TLS handshakes. Built around strict **Error Honesty**, the backend operates as a passive, scoped PCAP assessment API with fail-closed authentication, explicit degraded states when optional capabilities are unavailable, and separately authenticated response actions.
