@@ -1,4 +1,4 @@
-﻿
+
 # Runtime state and secrets (added during security audit)
 backend/.env
 backend/securemailscope.db
