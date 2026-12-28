@@ -6,3 +6,8 @@ backend/securemailscope.db-shm
 backend/securemailscope.db-wal
 backend/fw_blocklist.txt
 backend/soc_incidents.log
+
+# Python bytecode cache
+__pycache__/
+*.py[cod]
+
